@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MIDI Hub final report</title><style>
+:root{color-scheme:dark}body{margin:0;background:#172023;color:#e8eeec;font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:940px;margin:auto;padding:32px 16px 64px}h1{font-size:1.7rem}h2{margin-top:34px;font-size:1.2rem;color:#63d3be}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#1f2a2e;border-radius:12px;overflow:hidden}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #35454b}th{color:#9db0b0;font-size:.86rem}code{font-family:Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}a{color:#63d3be}
+</style></head><body><main><h1>MIDI Hub 1.0.0: Phase 2 final report</h1>
+
+<p>Written 30 November 2026 (IST). One PC: Windows 10 Enterprise 22H2 (build 19045), Pentium G3240 (2 cores), 8 GB RAM, 1920×1080 at 100 % scaling. Nothing was published, pushed or committed.</p>
+
+<p><strong>Verdict: good for your own use on this PC. Not ready for a public v1.0.0 release.</strong></p>
+
+<p>Labels: <strong>VERIFIED</strong> observed here (measurement, log, screen, or what you reported hearing or seeing) · <strong>FAILED</strong> did not work · <strong>NOT TESTED</strong> not run · <strong>UNKNOWN</strong> could not be established · <strong>BLOCKED</strong> cannot be done yet.</p>
+
+<h2>Which build was tested</h2>
+<p>Testing led to fixes, so four builds were installed one after another. Each result below names its build.</p>
+
+<div class="t"><table><tr><th>Build</th><th>Installed</th><th>What changed</th></tr><tr><td>1</td><td>29 Nov evening</td><td>First installer</td></tr><tr><td>2</td><td>29 Nov 23:46</td><td>Right-click menu, Ctrl+K, startup registration, thread priority</td></tr><tr><td>3</td><td>30 Nov 00:42</td><td>Retry after sleep</td></tr><tr><td><strong>4 (installed now)</strong></td><td>30 Nov 02:11</td><td>New design, PC sound, slider fix, live keyboard, update log, new logo</td></tr></table></div>
+
+<p>Installed now: installer <code>MIDI Hub_1.0.0_x64-setup.exe</code>, 3,020,234 bytes, SHA-256 <code>2a714c86b5f6a8ca541ece28bff0eeaaca758806af2f47208d4bd55680fd3b2d</code>. Built program 11,983,872 bytes, SHA-256 <code>280931c4a6b9c6b0a2174d3793db9dd6758f16a355cd3304984b1df9f27e93bd</code>; installed program SHA-256 <code>b33c95fe963bc160d8274dda0df537c7727ab459c871a01c8b4d89c9dbe4956d</code> (differs by 3 bytes, the installer-type marker).</p>
+
+<p>Automated checks on build 4's source: interface tests 28/28, Rust tests 62/62, type check, lint, strict clippy and formatting clean. The tests on real virtual ports (<code>end_to_end</code>, <code>public_path</code>) were <strong>NOT TESTED</strong> after these changes.</p>
+
+<h2>A. Installation</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Checksums before first install</td><td>VERIFIED</td></tr><tr><td>Per-user silent install, no admin-only location, shortcuts and uninstall entry</td><td>VERIFIED (build 4, exit 0)</td></tr><tr><td>Nothing else changed (drivers, startup, loopMIDI)</td><td>VERIFIED by before/after inventory</td></tr><tr><td>No restricted virtual-MIDI or debugging code in the program or installer</td><td>VERIFIED (build 4)</td></tr><tr><td>Code signature</td><td>VERIFIED unsigned</td></tr><tr><td>Windows SmartScreen on a downloaded copy</td><td>NOT TESTED</td></tr></table></div>
+
+<h2>B. Launch and screens</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Ten screens, device list, route creation, filter, mapping, monitor, recorder save/load/playback</td><td>VERIFIED (build 1)</td></tr><tr><td>Window resizing (minimum size held), maximise, keyboard navigation</td><td>VERIFIED (build 1)</td></tr><tr><td>New design, logo, version number, update log, saved settings carried over</td><td>VERIFIED (build 4)</td></tr><tr><td>PC sound switch mutes and restores the Windows synth route</td><td>VERIFIED (build 4, state in saved settings; you have not reported listening)</td></tr><tr><td>Corner slider previews while dragging and saves on release</td><td>VERIFIED (build 4, real mouse)</td></tr><tr><td>All screens in both themes</td><td>VERIFIED in a preview with sample data only; in the installed build only Dashboard, Settings and the update log were looked at</td></tr><tr><td>Live keyboard with the ST-50</td><td>NOT TESTED (build 4)</td></tr><tr><td>Other display scaling, screen reader, high contrast</td><td>NOT TESTED</td></tr><tr><td>Errors in the app log</td><td>None besides device messages; errors inside the web view: UNKNOWN</td></tr></table></div>
+
+<h2>C. Tray and background</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Minimise, close to tray, one-time notice, routing while hidden</td><td>VERIFIED (build 1)</td></tr><tr><td>Tray menu by real mouse: Open, Pause, Resume, Panic, Exit</td><td>VERIFIED (build 1)</td></tr><tr><td>Exit releases the keyboard; second launch shows the one running copy</td><td>VERIFIED (build 1)</td></tr><tr><td>Close to tray</td><td>VERIFIED (build 4)</td></tr><tr><td><strong>"PC sound" item in the tray menu</strong></td><td><strong>NOT TESTED</strong></td></tr></table></div>
+
+<h2>D. Start at sign-in</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Build 1, enabled while running as administrator</td><td><strong>FAILED</strong>: registered for all users; the normal app could not switch it off. Fixed in build 2</td></tr><tr><td>Per-user registration; enable and disable from both kinds of app</td><td>VERIFIED (build 2)</td></tr><tr><td>The startup command starts hidden, single copy</td><td>VERIFIED (build 1)</td></tr><tr><td>After a real sign-out or restart</td><td>NOT TESTED</td></tr><tr><td>Current state</td><td>VERIFIED off, no startup entries</td></tr></table></div>
+
+<h2>E. Physical keyboard (ST-50)</h2>
+<p>All VERIFIED with build 1: input and output listed; 93 notes in a 283-second take, each with a matching release; velocities 3–108; channel 1; sustain pedal and pitch bend; 14,695 messages received and sent, none lost; Panic released a held note; switching the keyboard off and on recovered by itself. Cable unplugging: NOT TESTED. Playing into build 4: NOT TESTED.</p>
+
+<h2>F–I. Your applications (through your loopMIDI ports)</h2>
+<p>MIDI Hub did <strong>not</strong> create these ports; loopMIDI did. MIDI Hub cannot create system-wide ports.</p>
+
+<div class="t"><table><tr><th>App</th><th>Result (what you reported)</th></tr><tr><td>F. Piano Logger</td><td>VERIFIED "All correct" (build 1). Used 62 % of the processor during fast playing and caused lag</td></tr><tr><td>G. Music Lab</td><td>VERIFIED "all perfect" (build 1). Ordering and duplicates were not measured separately</td></tr><tr><td>H. BTRP into Roblox</td><td>VERIFIED "works perfectly" (build 1), with lag during fast playing</td></tr><tr><td>I. Browser piano in Chrome</td><td>VERIFIED "yes all works together" (build 1), with lag during fast playing. Page name UNKNOWN; browser sending MIDI back and other browsers NOT TESTED</td></tr></table></div>
+
+<p>All four with build 4: NOT TESTED.</p>
+
+<h2>J. Performance</h2>
+<div class="t"><table><tr><th>State</th><th>MIDI Hub processor use (share of one core)</th><th>Private memory, all 7 processes</th></tr><tr><td>Build 1, hidden, keyboard routed</td><td>0.92 %</td><td>151 MB (main program 11 MB)</td></tr><tr><td>Build 1, window open</td><td>2.89 %</td><td>152 MB</td></tr><tr><td><strong>Build 4, hidden</strong></td><td><strong>0.72 %</strong></td><td><strong>176 MB</strong> (main 12.5 MB)</td></tr><tr><td><strong>Build 4, window open, nobody playing</strong></td><td><strong>1.29 %</strong></td><td><strong>181 MB</strong> (main 12.6 MB)</td></tr><tr><td>Build 4, Dashboard open while playing</td><td>NOT TESTED</td><td>NOT TESTED</td></tr><tr><td>Graphics processor use</td><td>NOT TESTED</td><td></td></tr></table></div>
+
+<p>Memory is about 25–30 MB higher than build 1; the cause is UNKNOWN (one measurement each). Almost all of it is the Windows web view that draws the interface. The processor targets for the new design (under 1 % hidden) were met when hidden; the target while playing has not been measured.</p>
+
+<p>Lag during fast playing (delay inside MIDI Hub):</p>
+
+<div class="t"><table><tr><th>Run</th><th>What was running</th><th>Median</th><th>99 % under</th><th>Processor</th><th>You felt</th></tr><tr><td>A (build 1)</td><td>All routes incl. Piano Logger</td><td>133 ms</td><td>446 ms</td><td>100 %</td><td>lag</td></tr><tr><td>B (build 1)</td><td>Piano Logger route muted</td><td>0.21 ms</td><td>26 ms</td><td>30–82 %</td><td>smooth</td></tr><tr><td>C (build 1)</td><td>Muted; browser + Music Lab</td><td>0.30 ms</td><td>33 ms</td><td>36–65 %</td><td>smooth</td></tr><tr><td>D (build 1)</td><td>Roblox + BTRP + others, Logger muted</td><td>100 ms</td><td>768 ms</td><td>100 %</td><td>lag</td></tr><tr><td>D again (build 2)</td><td>Same apps, higher priority</td><td>0.28 ms</td><td>5.9 ms</td><td>78–97 %</td><td><strong>"Same"</strong></td></tr></table></div>
+
+<p><strong>The lag is not fixed.</strong> It appears when this two-core PC is full, mainly from Piano Logger or Roblox. The two D runs had different load, so their numbers cannot be compared; one output queue reached 2,035 of 2,048 in the second, with nothing lost.</p>
+
+<h2>K. Sleep and reconnection</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Sleep and wake, build 2</td><td><strong>FAILED</strong>: keyboard not reopened until Refresh. Fixed in build 3</td></tr><tr><td>Sleep and wake, build 3</td><td>VERIFIED: you heard notes without touching anything</td></tr><tr><td>Sleep and wake, build 4</td><td>NOT TESTED (same fix included)</td></tr><tr><td>New loopMIDI ports appearing while running</td><td>VERIFIED (build 1)</td></tr><tr><td>Output port removed and returned, restart notice, feedback-loop breaker, profile switching, import and backup restore in the installed app</td><td>NOT TESTED (earlier automated and real-port tests only)</td></tr></table></div>
+
+<h2>L. Uninstall</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td>Silent uninstall removes program, shortcuts and uninstall entry; no process left</td><td>VERIFIED (twice)</td></tr><tr><td>Settings kept unchanged</td><td>VERIFIED</td></tr><tr><td>Left behind</td><td>Settings folder, web view data folder, and the registry key <code>HKCU\Software\MIDI Hub</code></td></tr><tr><td>"Delete application data" option; removal of an enabled startup entry</td><td>NOT TESTED</td></tr></table></div>
+
+<h2>M. Remaining defects and limitations</h2>
+<ol><li>Lag when the PC is full (see J).</li><li>No virtual ports of its own: loopMIDI is still required (BLOCKED on a driver licence).</li><li>Unsigned; project licence not chosen (BLOCKED on your decision).</li><li>On the default window size with five routes, the live keyboard is below the visible area.</li><li>Keyboard timing messages are forwarded to every app unless a route filter blocks "Real-Time".</li><li>Disabling start at sign-in leaves a harmless Windows flag until uninstall.</li><li>Windows may need MIDI Hub restarted after devices change; Windows MIDI Services is only detected.</li><li>A keyboard unavailable for more than about a minute after waking still needs Refresh.</li></ol>
+
+<h2>Mistakes made during testing</h2>
+<ul><li>An automated click meant for MIDI Hub's tray menu closed your <strong>KeyClick Tracker</strong>. You reopened it.</li><li>For the first part of testing MIDI Hub ran as administrator, because the testing shell was.</li><li>Early mouse clicks were right-clicks (your buttons are swapped), and one question was asked before the window had actually minimised; both were repeated.</li><li>A test route played piano sound through your speakers without that being made clear.</li></ul>
+
+<h2>N. Release readiness</h2>
+<p><strong>Not ready to publish.</strong> Needed first: code signing and a licence; the NOT TESTED rows above on build 4; a clean-PC and Windows 11 test; a decision on lag; and clear wording that loopMIDI is required for virtual ports.</p>
+
+<h2>Your settings now</h2>
+<p>Muted by you or as found: Windows synth, Music Lab, Chrome. Active: Piano Logger, Roblox. Start at sign-in off. Two settings backups are in <code>%APPDATA%\com.midihub.desktop\</code> (<code>config.pre-reinstall-2026-11-29.json</code>, <code>config.pre-redesign-2026-11-30.json</code>).</p>
+</main></body></html>

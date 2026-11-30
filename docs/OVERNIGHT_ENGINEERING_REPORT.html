@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MIDI Hub overnight report</title><style>
+:root{color-scheme:dark}body{margin:0;background:#172023;color:#e8eeec;font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:940px;margin:auto;padding:32px 16px 64px}h1{font-size:1.7rem}h2{margin-top:34px;font-size:1.2rem;color:#63d3be}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#1f2a2e;border-radius:12px;overflow:hidden}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #35454b}th{color:#9db0b0;font-size:.86rem}code{font-family:Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}a{color:#63d3be}
+</style></head><body><main><h1>MIDI Hub 1.0.0: overnight engineering report</h1>
+
+<p>30 November 2026, about 02:59 to 04:40 IST. Labels: <strong>VERIFIED</strong> observed on this PC · <strong>TESTED</strong> shown by automated tests or a test backend only · <strong>FAILED</strong> · <strong>NOT TESTED</strong> · <strong>UNKNOWN</strong> · <strong>BLOCKED</strong>.</p>
+
+<h2>1. Executive summary</h2>
+<ul><li><strong>Three real defects found and fixed in source</strong> (TESTED): a stuck output froze all routing during Panic (1.65 s in the benchmark, 4.6 s in the test); a velocity-limited mapping left notes sounding for ever; PC sound showed "on" when nothing could play.</li><li>The live keyboard now stays on screen (TESTED in a headless browser at nine sizes).</li><li>New: stage and per-output timings, a routing benchmark, headless layout and leak checks, four research and audit documents.</li><li><strong>No new installer or program exists</strong> (BLOCKED): the candidate build was stopped for low memory. <strong>The installed app is unchanged and has none of tonight's fixes.</strong></li><li>The memory shortage was probably caused by my own layout test, which left 51 invisible Edge processes running. They are closed and the test is fixed.</li><li><strong>Not solved:</strong> lag on a full PC, shippable virtual ports, signing, Windows 11, release readiness.</li><li>The session used under two hours, not the six to seven planned; work stopped where the tasks were done or blocked.</li></ul>
+
+<h2>2. Initial application state</h2>
+<p>VERIFIED: Build 4 installed (<code>b33c95fe…56d</code>). Its source had 62 Rust and 28 interface tests recorded as passing. Full baseline: <a href="OVERNIGHT_BASELINE.md">OVERNIGHT_BASELINE.md</a>.</p>
+
+<h2>3. Source files changed</h2>
+<div class="t"><table><tr><th>Area</th><th>Files</th></tr><tr><td>Engine</td><td><code>runtime/{core,handle,mod,output}.rs</code>, <code>stats.rs</code>, <code>diagnostics.rs</code>, <code>Cargo.toml</code>, new <code>examples/bench.rs</code></td></tr><tr><td>Engine tests</td><td><code>tests/runtime.rs</code> (+8 tests), <code>tests/protocol.rs</code> (one type annotation)</td></tr><tr><td>App shell</td><td><code>src-tauri/src/lifecycle.rs</code></td></tr><tr><td>Interface</td><td><code>types.ts</code>, <code>Dashboard.tsx</code>, <code>Diagnostics.tsx</code>, <code>PatchBay.tsx</code>, <code>ui.tsx</code>, <code>app.css</code>, <code>App.test.tsx</code></td></tr><tr><td>Test tools</td><td>new <code>tests/visual/</code>, <code>package.json</code> (<code>visual</code>, <code>bench</code> scripts)</td></tr><tr><td>Documents</td><td>changelog, README, limitations, user guide, driver notes, and the new reports</td></tr></table></div>
+
+<p>A copy of the starting source is in the session scratchpad (temporary). No Git repository exists.</p>
+
+<h2>4. MIDI engine improvements</h2>
+<div class="t"><table><tr><th>Change</th><th>Result</th></tr><tr><td>Output queue: releases and Panic never wait; emergency stop jumps the backlog; ordinary limit unchanged</td><td>TESTED</td></tr><tr><td>Note Off follows its Note On through velocity-limited mappings</td><td>TESTED</td></tr><tr><td>Stage timings and per-output congestion, shown on Diagnostics and in the report</td><td>TESTED</td></tr><tr><td>Percentile work moved off the routing thread; one lock per send; faster percentiles</td><td>TESTED</td></tr><tr><td>Thread priority</td><td>Compared; <strong>unchanged</strong> (see 6)</td></tr><tr><td>Retry, routing, ordering behaviour</td><td>Unchanged; existing tests pass</td></tr></table></div>
+
+<h2>5. Latency before and after</h2>
+<p>TESTED on the in-memory backend; full tables in <a href="PERFORMANCE_BENCHMARKS.md">PERFORMANCE_BENCHMARKS.md</a>.</p>
+
+<div class="t"><table><tr><th></th><th>Before</th><th>After</th></tr><tr><td>Panic call with one stuck output</td><td>1,654 ms</td><td>1 ms</td></tr><tr><td>Typical delivery, 1 to 5 outputs at 500/s (p50, six alternating runs)</td><td>81 µs</td><td>88 µs</td></tr><tr><td>Same, p99</td><td>343 µs</td><td>363 µs</td></tr><tr><td>10,000-message burst, p99</td><td>6.2 ms</td><td>7.6 ms (single runs)</td></tr></table></div>
+
+<p>Ordinary routing was <strong>not made faster</strong>; it was already well under a millisecond. The new timing records add about 0.4–0.5 % of one core at 500 messages a second. <strong>The lag you hear on a full PC is not shown to be improved</strong> (NOT TESTED): it involves real drivers and receiving programs, which this benchmark excludes.</p>
+
+<h2>6. CPU and memory</h2>
+<ul><li>Thread priority with the processor saturated (TESTED): normal p50 6–18 ms, p99 40–56 ms; above normal or highest p50 under 0.1 ms, p99 under 0.5 ms. Highest kept.</li><li>Installed Build 4, idle (VERIFIED, read-only): 0 % CPU over 34 s; 158.9 MB private in 7 processes, 151 MB of it the web view. Earlier 176 MB readings were taken just after use.</li><li>Interface (TESTED): script memory 5–8 MB and level; no leaked timers or listeners; nothing runs while hidden.</li><li>No memory reduction was made. Candidate memory and CPU: NOT TESTED.</li></ul>
+
+<h2>7. Queue analysis</h2>
+<p>Healthy outputs: queue high water under 70 of 2,048. A slow output fills its own queue and drops its newest messages, counted, without delaying others. A full queue behind a 5 ms driver means about 12 s of delay for that output; the earlier real session reached 1,060 and 2,035. Recommendation: decide on a shorter or time-based limit.</p>
+
+<h2>8. Dashboard and interface</h2>
+<p>TESTED in headless Edge with sample data: keyboard visible without scrolling at nine window sizes with 5 and 12 routes (failed on Build 4's layout, passes now); all ten screens without sideways overflow, with named controls and one heading; light theme and reduced motion without animation; forced colours; Tab order. Real window, real scaling and a screen reader: NOT TESTED.</p>
+
+<h2>9. Tray and background</h2>
+<p>TESTED: Open, Pause, Resume, Panic, Exit, PC sound and close-to-tray decisions (logic extracted, behaviour unchanged). PC sound: only synth routes change, held notes released there only, other profiles untouched, remembered after restart, safe while the synth is missing, and now enables disabled synth routes when switched on. Single-instance handling: NOT TESTED automatically. <strong>Clicking the tray PC sound item: NOT TESTED</strong> (needs you).</p>
+
+<h2>10. MIDI message correctness</h2>
+<p>TESTED: every channel message on channels 1 and 16 at value limits, system common, real time including Reset, SysEx up to 4,000 bytes byte for byte; route isolation at note and channel limits; existing 1,180 specification cases. Limit: two keys clamped to the same transposed note share one release.</p>
+
+<h2>11. Feedback prevention</h2>
+<p>TESTED: existing loop, flood, repeat and healthy-traffic tests pass; Panic works while a breaker is tripped, the route stays tripped, and recovers after reset.</p>
+
+<h2>12. Driver feasibility</h2>
+<p><a href="driver-strategy/MIDI_HUB_VIRTUAL_DRIVER_FEASIBILITY.md">Study</a>. Microsoft's release notes say Windows MIDI Services works only on Windows 11 25H2 and later and not on Windows 10; releases read are previews. teVirtualMIDI software may not be distributed without clearance. Recommendation: keep requiring loopMIDI now; ask the vendor; prototype a Windows MIDI Services backend on 25H2. Nothing implemented.</p>
+
+<h2>13. loopMIDI and MIDI-OX parity</h2>
+<p><a href="FEATURE_PARITY.md">Matrix</a>. Not at parity: shippable virtual ports (BLOCKED), Standard MIDI File export and scripting (not implemented), SysEx librarian and keyboard/control-panel input (partial). Only the official feature pages were read.</p>
+
+<h2>14. Security findings</h2>
+<p><a href="SECURITY_AUDIT.md">Audit</a>. No exploitable defect found by the author's inspection (not an independent review). Open: unsigned binaries; some <code>unsafe</code> blocks lack comments; release messages are no longer capped (bounded in practice).</p>
+
+<h2>15. Dependencies</h2>
+<p>VERIFIED: <code>cargo audit</code> 0 vulnerabilities, 6 warnings, none in the Windows build; <code>npm audit</code> 0. No runtime dependency changed. Notices regenerated (241 Rust, 4 npm).</p>
+
+<h2>16. Build information</h2>
+<ul><li><strong>No candidate.</strong> <code>npm run tauri build</code> with one compile job was started at about 04:31 and stopped by Claude Code for critically low system memory (BLOCKED). Its compiler processes were still running afterwards; I stopped them. It was not restarted.</li><li>Unchanged (VERIFIED): <code>target/release/midi-hub.exe</code> and <code>release/build4/midi-hub.exe</code> <code>280931c4a6b9c6b0a2174d3793db9dd6758f16a355cd3304984b1df9f27e93bd</code>; installer <code>2a714c86b5f6a8ca541ece28bff0eeaaca758806af2f47208d4bd55680fd3b2d</code>; installed program <code>b33c95fe963bc160d8274dda0df537c7727ab459c871a01c8b4d89c9dbe4956d</code>.</li></ul>
+
+<h2>17. Passed</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td><code>npm run check</code> (type check, lint, interface tests, format, strict clippy, <code>cargo test --workspace</code>)</td><td>exit 0</td></tr><tr><td>Rust tests</td><td>72/72 (app 3; engine unit 6, conformance 6, protocol 17, runtime 40)</td></tr><tr><td>Interface tests, after the final changelog and test edit</td><td>30/30</td></tr><tr><td>Clippy with the optional own-ports feature (compile only)</td><td>clean</td></tr><tr><td>Headless layout, accessibility and leak checks</td><td>all passed (memory part rerun after the shutdown fix)</td></tr></table></div>
+
+<h2>18. Failed (all resolved)</h2>
+<p>The congestion, timing, velocity-pairing, PC sound, keyboard-layout and Diagnostics tests failed first by design. Test mistakes corrected: pausing also sends Panic; unknown profile fields are kept on purpose; two 1.0.0 changelog headings; a theme test that raced the first paint; one clippy lint in the benchmark.</p>
+
+<h2>19. Blocked</h2>
+<p>Candidate build (memory) · shippable virtual ports (licence) · Windows 11 and Windows MIDI Services (no machine) · signing and project licence (your decision).</p>
+
+<h2>20. Needs you</h2>
+<p>Build and install the candidate when memory is free · then: ST-50 on the new Dashboard, tray PC sound click, Piano Logger, Music Lab, BTRP and browser, sleep and wake, one fast-playing session with <strong>Diagnostics → Where the time goes</strong> open afterwards to see which output lags.</p>
+
+<h2>21. Release readiness</h2>
+<p><strong>Not ready for public release.</strong> More reliable in source than Build 4, but untested as a built program. Open: signing, licence, virtual ports, clean PC and Windows 11, soak, lag, and everything in section 20.</p>
+
+<h2>22. Next session</h2>
+<ol><li>Close heavy programs, build the candidate, record checksums, install with your approval.</li><li>Capture the new timings during real fast playing and act on the slow output they name.</li><li>Decide the output queue bound.</li><li>Ask the teVirtualMIDI vendor for terms.</li><li>Add Standard MIDI File export.</li></ol>
+</main></body></html>

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+# Built binaries, including the licence-gated local build
+release/
+src-tauri/gen/
+*.log
+.superpowers/
+# Private development record - never publish
+MASTER_DEVELOPMENT.md
+# Implementation brief and concept art stay local
+MIDI_Hub_Implementation Plan/

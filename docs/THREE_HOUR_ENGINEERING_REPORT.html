@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MIDI Hub sprint report</title><style>
+:root{color-scheme:dark}body{margin:0;background:#172023;color:#e8eeec;font:15px/1.6 "Segoe UI",system-ui,sans-serif}main{max-width:940px;margin:auto;padding:32px 16px 64px}h1{font-size:1.7rem}h2{margin-top:34px;font-size:1.2rem;color:#63d3be}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;background:#1f2a2e;border-radius:12px;overflow:hidden}th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid #35454b}th{color:#9db0b0;font-size:.86rem}code{font-family:Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}a{color:#63d3be}
+</style></head><body><main><h1>MIDI Hub 1.0.0: three-hour engineering sprint report</h1>
+
+<p>30 November 2026, 05:25 to about 06:25 IST. Labels: <strong>VERIFIED</strong> observed on this PC · <strong>TESTED</strong> automated tests on a test backend (not real Windows MIDI) · <strong>FAILED</strong> · <strong>NOT TESTED</strong> · <strong>BLOCKED</strong> · <strong>UNKNOWN</strong>.</p>
+
+<p><strong>Summary:</strong> the source work is done and passes every automated check. <strong>A candidate was built later the same morning</strong> (about 09:00, at your request). It was not run during the sprint. <strong>Update 2026-11-30 09:10 IST:</strong> at your request it was installed over Build 4 and started; see the note at the end.</p>
+
+<h2>1. Initial source state</h2>
+<p>VERIFIED: source as left by the overnight session (never built); 72 Rust and 30 interface tests; Build 4 backup hashes matched; no leftover compiler or test processes; 2.1 GB RAM free. A copy of the starting source is in the session scratchpad (temporary; there is no Git repository).</p>
+
+<h2>2. Source files modified</h2>
+<div class="t"><table><tr><th>Area</th><th>Files</th></tr><tr><td>Note ownership</td><td><code>engine/notes.rs</code> (rewritten), <code>runtime/core.rs</code>, <code>runtime/output.rs</code></td></tr><tr><td>MIDI file export</td><td>new <code>engine/smf.rs</code>; <code>engine/mod.rs</code>, <code>core/error.rs</code>, <code>runtime/handle.rs</code>, <code>src-tauri/src/commands.rs</code>, <code>Processing.tsx</code></td></tr><tr><td>Congestion</td><td><code>runtime/{mod,core,output,handle}.rs</code>, <code>Diagnostics.tsx</code>, <code>Dashboard.tsx</code>, <code>ui.tsx</code>, <code>types.ts</code></td></tr><tr><td>Security bounds</td><td><code>recorder.rs</code>, <code>output.rs</code>, <code>handle.rs</code>; comments in <code>winmm.rs</code>, <code>windows.rs</code>, provider</td></tr><tr><td>Tests and tools</td><td><code>tests/{runtime,protocol,smf}.rs</code>, <code>App.test.tsx</code>, <code>tests/visual/{run.mjs,preview.tsx}</code>, new <code>scripts/build-candidate.ps1</code></td></tr><tr><td>Dependencies</td><td><code>midly</code> 0.5.3, development only</td></tr><tr><td>Documents</td><td>changelog, README, user guide, status, limitations, parity, security audit, this report</td></tr></table></div>
+
+<h2>3. Note collision defect and fix (TESTED)</h2>
+<p><strong>Defect:</strong> when two keys (or two routes) went to one output note, releasing one silenced the other. Testing also found two further stuck-note cases: a mapping limited to Note On changed the note but not its release, and a full queue could drop the release of an accepted note.</p>
+
+<p><strong>Fix and policy</strong></p>
+<ul><li>Each sounding output note (destination, channel, note) records which keys hold it: route (which fixes the source input), input channel and input note. The sustain pedal is treated the same way.</li><li>A release is held back while another key still holds the note (shown in the monitor as "held by another key"). The last release sends one Note Off for each key that joined, so a synthesiser that stacks voices is silenced.</li><li>Striking one key again while held adds nothing; one release lets it go.</li><li>Stopping a route, changing its mapping or losing its input releases only what no other route holds. Panic releases everything.</li><li>The release of an accepted note is never refused by a full queue and keeps its route delay. A tripped breaker no longer discards queued releases.</li></ul>
+
+<h2>4. New regression tests</h2>
+<p>Each failed before its fix, except the exporter's tests, which were written with the new module.</p>
+
+<div class="t"><table><tr><th>Test</th><th>Covers</th></tr><tr><td><code>keys_that_map_to_one_note_share_it_until_the_last_release</code></td><td>both release orders, repeated strikes, channels</td></tr><tr><td><code>routes_sharing_a_destination_do_not_release_each_others_notes</code></td><td>several routes and destinations, route disable, device removal</td></tr><tr><td><code>panic_stop_and_mapping_changes_release_shared_notes</code></td><td>pedal, mapping change, Panic, several rules</td></tr><tr><td><code>note_off_follows_its_note_on_through_type_limited_mappings</code></td><td>type-limited rule</td></tr><tr><td><code>an_accepted_note_is_never_left_without_its_release_on_a_congested_output</code></td><td>full queue (failed with a stuck note)</td></tr><tr><td><code>tests/smf.rs</code> (7) and <code>a_recording_exports_as_a_midi_file_and_keeps_the_original</code></td><td>export</td></tr><tr><td><code>a_backlog_is_attributed_to_the_output_that_has_it</code></td><td>congestion states, failures</td></tr><tr><td><code>a_hung_driver_cannot_grow_the_queue_without_end</code></td><td>queue ceiling</td></tr><tr><td><code>a_recording_is_bounded_by_size_and_can_always_be_loaded_again</code>, <code>a_test_message_obeys_the_sysex_limit</code></td><td>bounds</td></tr><tr><td>Interface: two export tests; Diagnostics and Dashboard congestion</td><td>screens</td></tr></table></div>
+
+<h2>5. Standard MIDI File export (TESTED)</h2>
+<p>Type 0, or type 1 with a tempo track and one named track per recorded input. 960 ticks per quarter at a declared 120 BPM (events within about 0.26 ms of recorded time; no tempo map is claimed). Channel messages with full status bytes, SysEx, system common as escape events; real-time messages left out and counted; held notes ended; 32 MB limit; atomic write to a path chosen in the Windows save dialog. The recording format is unchanged. Checked byte by byte and with the independent <code>midly</code> parser. <strong>NOT TESTED:</strong> the Export button in a running app, and opening a file in a DAW or player.</p>
+
+<h2>6. Queue congestion diagnostics (TESTED)</h2>
+<p>Per output: queued now and capacity, how long the message being sent has been due, sent, slow driver calls, dropped, failed, longest queue, wait and driver percentiles, and a state judged only on that output: <strong>Normal</strong>; <strong>Elevated</strong> (20 ms or 256 queued); <strong>Delayed</strong> (100 ms); <strong>Critical</strong> (1 s, or full). Delayed or Critical outputs are named on Diagnostics and under "Needs attention" on the Dashboard. A failing output is not called slow. <strong>The drop policy is unchanged</strong>; options and a recommendation are in <a href="KNOWN_LIMITATIONS.md">known limitations</a> for your decision. Whether the thresholds suit your real outputs: NOT TESTED. A state is a reading at that moment; the 99 % and longest figures keep the history.</p>
+
+<h2>7. Benchmarks, before and after (TESTED, in-memory backend)</h2>
+<p>Five alternating runs; "before" is last night's final benchmark program, "after" was built mid-sprint (before the small security bounds).</p>
+
+<div class="t"><table><tr><th>Scenario</th><th>p50 µs before → after</th><th>p99 µs before → after</th><th>Engine CPU ms (8 s)</th></tr><tr><td>1→1, 500/s</td><td>90 → 91</td><td>374 → 339</td><td>62 → 78</td></tr><tr><td>1→5, 500/s</td><td>91 → 94</td><td>319 → 355</td><td>78 → 78</td></tr><tr><td>4→4, 250/s each</td><td>70 → 78</td><td>263 → 335</td><td>125 → 125</td></tr><tr><td>1→3, 2,000/s</td><td>71 → 72</td><td>267 → 311</td><td>188 → 203</td></tr></table></div>
+
+<p>Reading: typical delivery is unchanged apart from 0–8 µs; upper percentiles moved in both directions, mostly a little up, within the run-to-run spread seen on this PC. Note ownership adds two small lookups per note. Panic with a stuck output still takes about 1 ms. 1,000-message bursts varied from 0.2 to 5 ms at p99 for <strong>both</strong> versions: no conclusion. This says nothing about lag with real drivers and applications (NOT TESTED).</p>
+
+<h2>8. Security findings (TESTED)</h2>
+<p>Fixed: recorder memory was bounded only by event count (large SysEx could exhaust memory and produce an unloadable file); the release queue had no ceiling (now 65,536); test messages ignored the SysEx limit. Three <code>unsafe</code> sites were explained. Details: <a href="SECURITY_AUDIT.md">audit</a>. Still open: unsigned binaries; no independent review.</p>
+
+<h2>9. Dependency findings</h2>
+<p>VERIFIED: <code>cargo audit</code> 6 warnings (as before; none in the Windows build), <code>npm audit</code> 0. Only change: <code>midly</code> for tests. Notices regenerated (241 Rust, 4 npm; development-only crates are not listed).</p>
+
+<h2>10. Test results (VERIFIED as runs of automated tests)</h2>
+<div class="t"><table><tr><th>Check</th><th>Result</th></tr><tr><td><code>npm run check</code> on the final code</td><td>exit 0</td></tr><tr><td>Rust</td><td>89 passed (app 3; engine unit 7, conformance 6, protocol 17, runtime 49, MIDI file 7); 5 real-port tests skipped</td></tr><tr><td>Interface</td><td>32 passed</td></tr><tr><td>Clippy with the optional own-ports feature</td><td>clean (compile only)</td></tr><tr><td><code>npm run visual</code></td><td>all passed; no browser processes or folders left behind</td></tr></table></div>
+
+<p>Failures met and resolved: two wrong expectations in new tests; a pre-existing race in one test's folder clean-up; the leak check failed when it ran after many page loads in one tab (it now runs first; a separate run was level). The one extra timer it counts is the development server's 30-second keep-alive.</p>
+
+<h2>11. Candidate build: built (VERIFIED), not run (NOT TESTED)</h2>
+<div class="t"><table><tr><th>Attempt (IST)</th><th>Result</th></tr><tr><td>06:18</td><td>BLOCKED: Claude Code stopped it for low memory; four leftover build processes stopped</td></tr><tr><td>about 08:50</td><td>FAILED: the running MIDI Hub was <code>target\release\midi-hub.exe</code>, which locks the file the build replaces</td></tr><tr><td>about 08:56</td><td>Succeeded in 4.7 minutes after you quit it, using <code>scripts/build-candidate.ps1</code></td></tr></table></div>
+
+<p>Folder: <code>release/candidates/MIDI-Hub-v1.0.0-engineering-candidate/</code> (program, installer, checksums, third-party notices). VERIFIED: product "MIDI Hub", version 1.0.0; both unsigned; no teVirtualMIDI or debug-port strings in the program; the same strings absent from the installer file (compressed, so that check says little about its contents); notices identical to the project's; checksums recomputed and matching.</p>
+
+<h2>12. Checksums (VERIFIED)</h2>
+<div class="t"><table><tr><th>File</th><th>Bytes</th><th>SHA-256</th></tr><tr><td>Candidate installer</td><td>3,066,388</td><td><code>ec81c2ca8f6853bf60e7279090a93f23d9975ae4e52316d75950574f44a5bd24</code></td></tr><tr><td>Candidate program</td><td>12,195,328</td><td><code>2253563c365685351881ee03290db997c1dd139b625892c77641f245ac7e7194</code></td></tr><tr><td>Build 4 installer (<code>release/build4</code>)</td><td>unchanged</td><td><code>2a714c86b5f6a8ca541ece28bff0eeaaca758806af2f47208d4bd55680fd3b2d</code></td></tr><tr><td>Build 4 program (<code>release/build4</code>)</td><td>unchanged</td><td><code>280931c4a6b9c6b0a2174d3793db9dd6758f16a355cd3304984b1df9f27e93bd</code></td></tr><tr><td>Installed program</td><td>unchanged</td><td><code>b33c95fe963bc160d8274dda0df537c7727ab459c871a01c8b4d89c9dbe4956d</code></td></tr></table></div>
+
+<p><code>target/release</code> now holds the candidate, not Build 4.</p>
+
+<h2>13. Not performed</h2>
+<p>Anything on a running candidate or real MIDI: GUI, installation, the Export dialog, DAW import, ST-50, Piano Logger, Music Lab, BTRP, browser, tray, sleep, Windows 11, soak. The five real-port tests were not run.</p>
+
+<h2>14. Decisions for you</h2>
+<ol><li>Queue policy (A–D in known limitations).</li><li>Whether to install the candidate.</li><li>teVirtualMIDI licence enquiry, code signing, project licence.</li></ol>
+
+<h2>15. Remaining defects and limits</h2>
+<p>Lag on a full PC; no shippable virtual ports; a stuck output can still play many seconds late; a single key re-struck while held may leave a stacked voice on some receivers; MIDI file export has no import or tempo setting; everything from the last two sessions is unproven outside automated tests, although it now builds.</p>
+
+<h2>16. Release readiness</h2>
+<p><strong>Not ready for public release.</strong> The source is more correct than Build 4, but the candidate has not been run as an application.</p>
+
+<h2>Later update: installation (2026-11-30 09:10 IST)</h2>
+<p>VERIFIED: silent install exit 0; no change to uninstall entries, Run keys, shortcuts or drivers; settings byte-identical (backup <code>config.pre-candidate-2026-11-30.json</code>); installed program <code>21dd81424cb6f144cc170942b0cd0783b70065b4477e65a9945fdff13e64d69d</code> (3 bytes differ from the built file, as with earlier installs); one process, not elevated, window responding; five routes listed, all Unresolved because Windows listed no ST-50 input. NOT TESTED: forwarding, sound, export, any real-device behaviour. Sections 11, 12 and 16 describe the state before this installation.</p>
+</main></body></html>

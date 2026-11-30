@@ -1,0 +1,19 @@
+[package]
+name = "midi-hub-provider-tevirtualmidi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "OPTIONAL, licence-gated adapter. Not part of public MIDI Hub builds."
+
+[dependencies]
+midi-hub-engine = { path = "../engine" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[dev-dependencies]
+crossbeam-channel.workspace = true
+
+[lints]
+workspace = true

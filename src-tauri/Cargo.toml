@@ -1,0 +1,34 @@
+[package]
+name = "midi-hub"
+description = "MIDI port manager, router, monitor and processor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "midi_hub_lib"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Licence-gated: never enable in a public build. See the provider's README.
+tevirtualmidi = ["dep:midi-hub-provider-tevirtualmidi"]
+# Set by the Tauri CLI for release builds.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+midi-hub-engine = { path = "../crates/engine" }
+midi-hub-provider-tevirtualmidi = { path = "../crates/provider-tevirtualmidi", optional = true }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+auto-launch = "0.6"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+
+[lints]
+workspace = true
